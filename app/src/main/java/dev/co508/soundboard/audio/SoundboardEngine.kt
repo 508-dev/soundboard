@@ -92,6 +92,8 @@ class SoundboardEngine(
         get() = _statuses.value.any { it.value.isPlaying }
 
     fun play(sound: Sound) {
+        // Ask first, so a refusal leaves no half-started player behind.
+        if (!focus.request()) return
         players[sound.id]?.let { existing ->
             // A player that hit an error, or was stopped, stays idle and
             // ignores play(), so retrying needs a fresh one.
@@ -107,7 +109,6 @@ class SoundboardEngine(
         gains[sound.id] = sound.gain
         player.volume = sound.gain * duckFactor
         player.repeatMode = Player.REPEAT_MODE_OFF
-        if (!focus.request()) return
         if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
         player.play()
         setStatus(sound.id, PlaybackStatus.PLAYING)

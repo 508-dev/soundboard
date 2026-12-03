@@ -125,10 +125,12 @@ class PlaybackService : Service() {
             .setSmallIcon(R.drawable.ic_stat_playing)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(
-                if (activity.playing > 0) {
-                    resources.getQuantityString(R.plurals.sounds_playing, activity.playing, activity.playing)
-                } else {
+                // Only claim "waiting" when something is: Stop all briefly
+                // promotes the service with nothing playing before stopping it.
+                if (activity.playing == 0 && activity.waitingForFocus > 0) {
                     getString(R.string.sounds_waiting_for_focus)
+                } else {
+                    resources.getQuantityString(R.plurals.sounds_playing, activity.playing, activity.playing)
                 },
             ).setContentIntent(openApp)
             .addAction(0, getString(R.string.stop_all), stopAll)
