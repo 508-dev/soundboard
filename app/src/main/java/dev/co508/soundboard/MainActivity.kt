@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import dev.co508.soundboard.audio.PlaybackService
 import dev.co508.soundboard.ui.components.AppScaffold
 import dev.co508.soundboard.ui.theme.SoundboardTheme
 
@@ -31,6 +32,17 @@ class MainActivity : ComponentActivity() {
                     AppScaffold()
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Safety net: if the engine is playing or waiting to resume while the
+        // service is down, bring the service back now, while the app is in the
+        // foreground and Android allows starting it. The engine cannot do this
+        // itself, because focus regain happens in the background.
+        if ((application as SoundboardApp).engine.currentActivity.keepsServiceAlive) {
+            PlaybackService.start(this)
         }
     }
 }

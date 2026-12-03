@@ -19,7 +19,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -28,9 +27,13 @@ import kotlinx.coroutines.launch
  *
  * This service does **not** own the players — [SoundboardEngine] does, from the
  * Application. The service only mirrors engine state into a notification and
- * stops itself once nothing is audible, which keeps the tap-to-play path free
- * of any service binding. See `DECISIONS.md` → "Engine In Application, Service
- * For Lifetime Only".
+ * stops itself once nothing is audible or waiting to resume, which keeps the
+ * tap-to-play path free of any service binding. See `DECISIONS.md` → "Engine In
+ * Application, Service For Lifetime Only".
+ *
+ * It must not stop while sounds wait out a transient focus loss: the engine
+ * resumes them from the background, where Android cannot start this service
+ * again, and playback without it is frozen or silenced (issue #21).
  */
 class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -42,15 +45,13 @@ class PlaybackService : Service() {
         super.onCreate()
         createChannel()
         scope.launch {
-            engine.statuses
-                .map { statuses -> statuses.count { it.value.isPlaying } }
-                .collect { playingCount ->
-                    if (playingCount == 0) {
-                        stopSelf()
-                    } else {
-                        notificationManager.notify(NOTIFICATION_ID, buildNotification(playingCount))
-                    }
+            engine.activity.collect { activity ->
+                if (activity.keepsServiceAlive) {
+                    notificationManager.notify(NOTIFICATION_ID, buildNotification(activity))
+                } else {
+                    stopSelf()
                 }
+            }
         }
     }
 
@@ -65,11 +66,11 @@ class PlaybackService : Service() {
 
         // Android gives us ~5s from startForegroundService() to get here, so
         // promote first and let the collector above refine the text after.
-        val playingCount = engine.statuses.value.count { it.value.isPlaying }
+        val activity = engine.currentActivity
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(playingCount),
+            buildNotification(activity),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -77,7 +78,7 @@ class PlaybackService : Service() {
             },
         )
 
-        if (playingCount == 0) stopSelf()
+        if (!activity.keepsServiceAlive) stopSelf()
         return START_NOT_STICKY
     }
 
@@ -103,7 +104,7 @@ class PlaybackService : Service() {
         notificationManager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(playingCount: Int): Notification {
+    private fun buildNotification(activity: EngineActivity): Notification {
         val openApp =
             PendingIntent.getActivity(
                 this,
@@ -123,8 +124,13 @@ class PlaybackService : Service() {
             .Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_playing)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(resources.getQuantityString(R.plurals.sounds_playing, playingCount, playingCount))
-            .setContentIntent(openApp)
+            .setContentText(
+                if (activity.playing > 0) {
+                    resources.getQuantityString(R.plurals.sounds_playing, activity.playing, activity.playing)
+                } else {
+                    getString(R.string.sounds_waiting_for_focus)
+                },
+            ).setContentIntent(openApp)
             .addAction(0, getString(R.string.stop_all), stopAll)
             .setOngoing(true)
             .setShowWhen(false)
