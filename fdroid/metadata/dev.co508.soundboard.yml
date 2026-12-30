@@ -25,9 +25,9 @@ RepoType: git
 Repo: https://github.com/508-dev/soundboard.git
 
 # Appended at publish time by scripts/fdroid-publish.sh.
-CurrentVersion: 0.3.0
-CurrentVersionCode: 3000
+CurrentVersion: 0.3.1
+CurrentVersionCode: 3001
 Builds:
-  - versionName: 0.3.0
-    versionCode: 3000
-    commit: v0.3.0
+  - versionName: 0.3.1
+    versionCode: 3001
+    commit: v0.3.1

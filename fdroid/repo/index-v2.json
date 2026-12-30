@@ -14,7 +14,7 @@
       }
     },
     "address": "https://508-dev.github.io/soundboard/fdroid/repo",
-    "timestamp": 1794906146000,
+    "timestamp": 1798649773000,
     "categories": {
       "Multimedia": {
         "name": {
@@ -26,13 +26,13 @@
   "packages": {
     "dev.co508.soundboard": {
       "metadata": {
-        "added": 1794906145000,
+        "added": 1798649772000,
         "categories": [
           "Multimedia"
         ],
         "changelog": "https://github.com/508-dev/soundboard/blob/HEAD/CHANGELOG.md",
         "issueTracker": "https://github.com/508-dev/soundboard/issues",
-        "lastUpdated": 1794906145000,
+        "lastUpdated": 1798649772000,
         "license": "GPL-3.0-only",
         "sourceCode": "https://github.com/508-dev/soundboard",
         "webSite": "https://508.dev",
@@ -74,12 +74,12 @@
         "preferredSigner": "d98c77e95f22bc3947fe86a705807720852cbacc8a40fa1c8c4d0814a7776267"
       },
       "versions": {
-        "7f02f941c95f4c0b47c79bcc48d0330aa7247b93072bd535add60e241b251efa": {
-          "added": 1794906145000,
+        "ad302ed46f4ab58a8cd4778353f91ac2be85e8828c3432aff1ea8d9e6f535f9b": {
+          "added": 1798649772000,
           "file": {
-            "name": "/soundboard-0.3.0.apk",
-            "sha256": "7f02f941c95f4c0b47c79bcc48d0330aa7247b93072bd535add60e241b251efa",
-            "size": 2252641
+            "name": "/soundboard-0.3.1.apk",
+            "sha256": "ad302ed46f4ab58a8cd4778353f91ac2be85e8828c3432aff1ea8d9e6f535f9b",
+            "size": 2269693
           },
           "manifest": {
             "nativecode": [
@@ -88,8 +88,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "0.3.0",
-            "versionCode": 3000,
+            "versionName": "0.3.1",
+            "versionCode": 3001,
             "usesSdk": {
               "minSdkVersion": 26,
               "targetSdkVersion": 36
@@ -121,7 +121,7 @@
             ]
           },
           "whatsNew": {
-            "en-US": "Features:\n\n- group sounds into categories\n- group sounds into categories\n"
+            "en-US": "Bug Fixes:\n\n- close two gaps in the focus-wait handling\n- keep looping sounds audible after a focus interruption\n- keep looping sounds audible after a focus interruption, closes #21\n- request focus before building a player; accurate Stop all text\n"
           }
         }
       }
