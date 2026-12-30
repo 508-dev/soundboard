@@ -1,0 +1,6 @@
+Bug Fixes:
+
+- close two gaps in the focus-wait handling
+- keep looping sounds audible after a focus interruption
+- keep looping sounds audible after a focus interruption, closes #21
+- request focus before building a player; accurate Stop all text
