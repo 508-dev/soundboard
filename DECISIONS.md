@@ -55,8 +55,9 @@ volume, each independently startable and stoppable. Options considered:
   `REPEAT_MODE_ONE`, per-player `volume`, robust `content://` handling.
   Chosen. Costs ~1–2 MB of APK and one player object per *playing* sound.
 
-Players are created lazily on first play and retained while paused (so resume
-is instant), then released when the sound leaves the board.
+Players are created lazily on first play, kept after a one-shot ends so an
+effect re-triggers instantly, and released when the sound is paused or leaves
+the board — see "A Paused Sound Gives Up Its Player".
 
 **Not `MediaSessionService`.** A `MediaSession` maps 1:1 to a single `Player`,
 and this app has *N*. Trying to expose a mixer through one session means
@@ -83,6 +84,47 @@ Consequence: the engine is main-thread-only (ExoPlayer requires single-threaded
 access from its creating thread), which is fine because every caller is either
 Compose or the service's main-dispatcher scope.
 
+## The Service Outlives Transient Focus Loss
+
+Issue #21: after an hour or so, looping sounds still read "Looping" but made no
+sound, and pausing and resuming them did not help. The service used to stop
+itself whenever nothing was audible, and a transient focus loss (an alarm, a
+timer, a call, a voice note) pauses every sound. So the service stopped, and when
+focus came back the engine resumed the whole mix from the background with no
+foreground service. Android's background-audio rules freeze or silence a process
+in that state. Android 17 says so explicitly: playback without a visible activity
+or a foreground service "is silenced", with no error to any API. And the engine
+cannot just start the service again at that moment, because starting a
+foreground service from the background is not allowed.
+
+So sounds waiting for focus count, alongside audible ones, as a reason for the
+service to stay up. The notification says so instead of counting them as
+playing. The wait is capped at ten minutes, the figure Android's guidance uses
+for "transient": after that the waiting sounds become ordinary pauses and the
+service stops, rather than holding a foreground service open indefinitely for a
+call that may never end. As a safety net, `MainActivity.onResume` starts the
+service whenever the engine is playing or waiting without one. That is the one
+moment the app is guaranteed to be allowed to start it.
+
+## A Paused Sound Gives Up Its Player
+
+Players used to be retained while paused, so that resume was instant. Issue #21
+showed the cost. A sound that had gone silent stayed silent through pause and
+play, while a sound with a brand-new player could be heard. ExoPlayer keeps the
+same `AudioTrack` across a pause, so whatever silenced that output survives it.
+Pause was the obvious way out for a user, and it was the one thing that could
+not work.
+
+Pausing now releases the player and remembers its position; resuming builds a
+fresh one at that position. That makes pause and play a reliable reset whatever
+broke the old output, and it frees the decoder, `AudioTrack` and up to a minute
+of buffered audio that every paused sound used to hold. The price is the time it
+takes to prepare a local file, tens to low hundreds of milliseconds, on resume
+only. Re-triggering a one-shot that has ended still reuses its player, because
+that is the soundboard's latency-sensitive path. A transient focus loss also
+keeps players, because the engine resumes them itself and the service keeps the
+process in the foreground meanwhile.
+
 ## Audio Focus Held Centrally, Not Per Player
 
 ExoPlayer can manage audio focus itself via `setAudioAttributes(attrs, true)`.
@@ -94,8 +136,9 @@ Instead every player is built with `handleAudioFocus = false` and
 `AudioFocusHolder` owns exactly one `AUDIOFOCUS_GAIN` request for the engine as
 a whole: taken when the first sound starts, abandoned when the last stops.
 Transient loss pauses the playing set and remembers it so focus regain restores
-exactly that set; `CAN_DUCK` scales every player by a shared duck factor without
-touching the user's configured percentages.
+exactly that set, keeping the foreground service up in between (see "The
+Service Outlives Transient Focus Loss"); `CAN_DUCK` scales every player by a
+shared duck factor without touching the user's configured percentages.
 
 ## Volume Is Linear Amplitude, Relative To System Volume
 

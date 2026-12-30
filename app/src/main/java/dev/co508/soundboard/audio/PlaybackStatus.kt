@@ -43,3 +43,38 @@ fun PlaybackStatus.nextPlaybackAction(): PlaybackAction =
         PlaybackStatus.UNAVAILABLE,
         -> PlaybackAction.PLAY_ONCE
     }
+
+/**
+ * What the foreground service mirrors: how many sounds are audible, and how
+ * many are paused only until another app hands audio focus back.
+ *
+ * Sounds waiting on focus count as much as audible ones for the service's
+ * lifetime. They resume from the background when focus returns, and Android
+ * silences or freezes a process that starts playing again without a foreground
+ * service. See `DECISIONS.md` → "The Service Outlives Transient Focus Loss".
+ */
+data class EngineActivity(
+    val playing: Int,
+    val waitingForFocus: Int,
+) {
+    val keepsServiceAlive: Boolean get() = playing > 0 || waitingForFocus > 0
+
+    companion object {
+        val SILENT = EngineActivity(playing = 0, waitingForFocus = 0)
+    }
+}
+
+/**
+ * Summarises engine state for the service. A sound is counted once even while
+ * it is briefly both playing and waiting, mid-way through a focus change.
+ */
+fun engineActivityOf(
+    statuses: Map<String, PlaybackStatus>,
+    waitingForFocus: Set<String>,
+): EngineActivity {
+    val playing = statuses.filterValues { it.isPlaying }.keys
+    return EngineActivity(
+        playing = playing.size,
+        waitingForFocus = (waitingForFocus - playing).size,
+    )
+}

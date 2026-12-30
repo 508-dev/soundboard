@@ -31,4 +31,38 @@ class PlaybackStatusTest {
             assertFalse(status.isPlaying)
         }
     }
+
+    @Test
+    fun `nothing playing or waiting lets the service stop`() {
+        val activity =
+            engineActivityOf(
+                statuses = mapOf("a" to PlaybackStatus.PAUSED, "b" to PlaybackStatus.IDLE),
+                waitingForFocus = emptySet(),
+            )
+        assertEquals(EngineActivity.SILENT, activity)
+        assertFalse(activity.keepsServiceAlive)
+    }
+
+    @Test
+    fun `sounds waiting on a transient focus loss keep the service alive`() {
+        // Issue #21: the service used to stop here, so the resumed mix played
+        // from the background without one and was silenced.
+        val activity =
+            engineActivityOf(
+                statuses = mapOf("a" to PlaybackStatus.PAUSED, "b" to PlaybackStatus.PAUSED),
+                waitingForFocus = setOf("a", "b"),
+            )
+        assertEquals(EngineActivity(playing = 0, waitingForFocus = 2), activity)
+        assertTrue(activity.keepsServiceAlive)
+    }
+
+    @Test
+    fun `a sound both playing and waiting mid-transition counts once`() {
+        val activity =
+            engineActivityOf(
+                statuses = mapOf("a" to PlaybackStatus.LOOPING, "b" to PlaybackStatus.PAUSED),
+                waitingForFocus = setOf("a", "b"),
+            )
+        assertEquals(EngineActivity(playing = 1, waitingForFocus = 1), activity)
+    }
 }

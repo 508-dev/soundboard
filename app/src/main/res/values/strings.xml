@@ -92,7 +92,7 @@
     <string name="how_to_stop_all_title">Stop all</string>
     <string name="how_to_stop_all_body">While anything is playing, the top bar shows Stop all. It pauses every play-once and looping sound without removing any rows, including sounds in categories you are not currently looking at. The playback notification has a Stop all action that does the same thing. Start a row again to resume it in the play-once stage.</string>
     <string name="how_to_background_title">Background playback and the notification</string>
-    <string name="how_to_background_body">Playback continues when you leave the app or turn off the screen. The ongoing notification shows how many sounds are currently playing, including both play-once and looping sounds, and tapping it opens the board. One-shot sounds stop counting when they end.\n\nIf you deny notification permission, playback still works, but Android withholds the notification and its Stop all action.</string>
+    <string name="how_to_background_body">Playback continues when you leave the app or turn off the screen. The ongoing notification shows how many sounds are currently playing, including both play-once and looping sounds, and tapping it opens the board. One-shot sounds stop counting when they end.\n\nWhen a call, an alarm, or another app interrupts briefly, playing sounds pause and then pick up where they left off once the interruption ends. If the interruption lasts longer than about ten minutes, they stay paused.\n\nIf you deny notification permission, playback still works, but Android withholds the notification and its Stop all action.</string>
     <string name="how_to_focus_title">Calls and other audio apps</string>
     <string name="how_to_focus_body">When another app or a call takes audio focus, Soundboard may lower the whole mix or pause it. Lowering the volume does not change your per-sound percentages, and the previous level returns with audio focus. Sounds paused by a temporary interruption resume when focus returns, keeping their play-once or looping stage. A permanent focus loss leaves everything paused; tap each sound you want to start again.</string>
     <string name="how_to_options_title">Rename and delete</string>
@@ -149,6 +149,7 @@ Inside a category, a sound\'s options offer two different removals. Remove from 
     <string name="playback_channel_name">Playback</string>
     <string name="playback_channel_description">Shown while sounds are playing, so playback keeps running in the background.</string>
     <string name="stop_all">Stop all</string>
+    <string name="sounds_waiting_for_focus">Paused for another app — resumes when it finishes</string>
     <plurals name="sounds_playing">
         <item quantity="one">%d sound playing</item>
         <item quantity="other">%d sounds playing</item>
