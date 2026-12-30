@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.core.net.toUri
@@ -20,8 +21,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /**
  * Mixes any number of one-shot or looping sounds, each with its own gain.
@@ -66,11 +68,18 @@ class SoundboardEngine(
      */
     private val waitingForFocus = MutableStateFlow<Map<String, PlaybackStatus>>(emptyMap())
 
-    /** What the foreground service should mirror; see [EngineActivity]. */
+    /**
+     * What the foreground service should mirror; see [EngineActivity].
+     *
+     * Recomputed from the current state on every change to either source,
+     * rather than `combine`d: `combine` can pair a fresh value from one source
+     * with a stale one from the other, and a stale empty waiting set next to
+     * freshly paused statuses reads as silence and stops the service.
+     */
     val activity: Flow<EngineActivity> =
-        combine(_statuses, waitingForFocus) { statuses, waiting ->
-            engineActivityOf(statuses, waiting.keys)
-        }.distinctUntilChanged()
+        merge(_statuses, waitingForFocus)
+            .map { currentActivity }
+            .distinctUntilChanged()
 
     /** Synchronous read of [activity], for the service's first frame. */
     val currentActivity: EngineActivity
@@ -86,6 +95,13 @@ class SoundboardEngine(
 
     /** Turns a transient focus loss that never ends into an ordinary pause. */
     private val focusWaitTimeout = Runnable { giveUpOnFocus() }
+
+    /**
+     * When the current focus wait began, on the elapsed-realtime clock. The
+     * handler above runs on uptime, which stops during deep sleep, so a long
+     * interruption with the screen off is caught here when focus returns.
+     */
+    private var waitingSinceMs = 0L
 
     /** True while any sound is audible. */
     private val isAnythingPlaying: Boolean
@@ -289,6 +305,7 @@ class SoundboardEngine(
                     players[id]?.pause()
                     setStatus(id, PlaybackStatus.PAUSED)
                 }
+                waitingSinceMs = SystemClock.elapsedRealtime()
                 mainHandler.removeCallbacks(focusWaitTimeout)
                 mainHandler.postDelayed(focusWaitTimeout, MAX_WAIT_FOR_FOCUS_MS)
             }
@@ -298,6 +315,13 @@ class SoundboardEngine(
             AudioManager.AUDIOFOCUS_GAIN -> {
                 mainHandler.removeCallbacks(focusWaitTimeout)
                 applyDuck(1f)
+                if (waitingForFocus.value.isNotEmpty() &&
+                    SystemClock.elapsedRealtime() - waitingSinceMs >= MAX_WAIT_FOR_FOCUS_MS
+                ) {
+                    // The wait outlasted the cap while the device slept.
+                    giveUpOnFocus()
+                    return
+                }
                 // Restore statuses *before* clearing the waiting set, for the
                 // same reason as above.
                 waitingForFocus.value.forEach { (id, status) ->
